@@ -1,3 +1,13 @@
+.DEFAULT_GOAL := study-check
+.PHONY: study study-check
+
+study:
+	uv run --frozen python scripts/update_readme_tables.py
+
+study-check:
+	uv run --frozen python -m unittest discover -s tests
+	uv run --frozen python scripts/update_readme_tables.py --check
+
 .PHONY: all run data verify retrospective prediction clean help auction perf t20i backtest analysis download-auction download-perf download
 
 PYTHON := uv run python
@@ -12,7 +22,9 @@ help:
 	@echo "Usage: make [target]"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all            Run full pipeline (data + verify + retrospective + prediction)"
+	@echo "  study          Rebuild sale-level research results"
+	@echo "  study-check    Test and check frozen research results"
+	@echo "  all            Run legacy pipeline (data + verify + retrospective + prediction)"
 	@echo "  download       Download auction data from Kaggle"
 	@echo "  download-auction  Download auction data from Kaggle"
 	@echo "  data           Data collection and assembly (auction + perf)"

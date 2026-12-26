@@ -1,32 +1,19 @@
-name: Update README Tables
+name: Check IPL research tables
 
-on:
-  push:
-    paths:
-      - 'tabs/*.csv'
-    branches:
-      - master
-  workflow_dispatch:
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
 
 jobs:
-  update-readme:
+  study:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
         with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install pandas
-
-      - name: Update README tables
-        run: python scripts/update_readme_tables.py
-
-      - name: Commit changes
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git diff --quiet readme.md || (git add readme.md && git commit -m "Update README tables [skip ci]")
-          git push || echo "No changes to push"
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install uv
+      - run: make study-check

@@ -1,126 +1,133 @@
-#!/usr/bin/env python3
-"""
-Update README.md with tables from CSV data.
+"""Build all published results as one unit, or check for stale outputs."""
 
-Replaces content between marker comments like:
-<!-- TABLE:disappointments:start -->
-...table content...
-<!-- TABLE:disappointments:end -->
-"""
+import argparse
 
-import pandas as pd
-from pathlib import Path
-
-BASE_DIR = Path(__file__).parent.parent
-README_PATH = BASE_DIR / "readme.md"
-TABS_DIR = BASE_DIR / "tabs"
+from study import ROOT, check, load, manifest, summarize, tables
 
 
-def csv_to_markdown_table(df, max_rows=15):
-    """Convert DataFrame to markdown table string."""
-    df = df.head(max_rows)
+def render(outputs):
+    main = outputs["forecasts"]
+    old = outputs["historical"]
+    a = outputs["annual"]
+    s = outputs["sensitivity"].set_index("variant")
+    m = s.loc["main"]
+    omit = s.filter(like="omit_evaluation_", axis=0)
+    gain = omit.mae_price_only - omit.mae_prediction
+    valid = outputs["coverage"].query("2012 <= year <= 2023")
+    total = int(valid.sold.sum())
+    h = summarize(old)
+    limits = outputs["selection"].set_index("benchmark").loc["price_only"]
+    zero = s.loc["unlinked_zero_stress"]
+    pooled = s.loc["pooled_rate"]
+    wins = int((a.mae_prediction < a.mae_price_only).sum())
+    rows = [
+        f"| {r.year} | {r.sold} | {r.n} | {r.mae_price_only:.2f} | "
+        f"{r.mae_prediction:.2f} | {r.downside:.2f} | {r.upside:.2f} | {r.net:+.2f} |"
+        for r in valid.merge(a, on="year").itertuples()
+    ]
+    return f"""The 2012–23 backtest links **{len(main):,} of {total:,} recorded sales**
+({len(main)/total:.1%}), representing
+{m.paid/valid.sale_price_cr.sum():.1%} of their recorded price. Unmatched
+players can differ systematically. See [every
+exclusion](research/linkage.csv) and [coverage](research/coverage.csv).
 
-    # Header
-    header = "| " + " | ".join(str(c) for c in df.columns) + " |"
-    separator = "| " + " | ".join("---" for _ in df.columns) + " |"
+Mean absolute error in score units is **{m.mae_baseline:.2f}** for the
+historical mean, **{m.mae_price_only:.2f}** for log price alone,
+**{m.mae_history_only:.2f}** for prior history alone and
+**{m.mae_prediction:.2f}** with price and history together. Price plus
+history beats price alone in {wins} of {len(a)} seasons. Omitting each
+evaluation season in turn, the pooled error reduction ranges from
+{gain.min():.2f} to {gain.max():.2f}.
 
-    # Rows
-    rows = []
-    for _, row in df.iterrows():
-        row_str = "| " + " | ".join(str(v) for v in row.values) + " |"
-        rows.append(row_str)
+Observed performance fell below forecast in {int(m.below)} sales and
+exceeded it in {int(m.above)}. Across the matched sales, downside totaled
+{m.raw_down:,.2f} score units and upside {m.raw_up:,.2f}, for a signed net
+of {m.raw_net:+,.2f}. In the capped index the corresponding totals are
+{m.downside:,.2f}, {m.upside:,.2f} and {m.net:+,.2f} nominal crore
+equivalents. Annual scaling gives {m.uncapped_net:+.2f} before capping.
+Pooling the conversion rate instead gives {pooled.uncapped_net:+.2f}
+before capping and {pooled.net:+.2f} after. The sign depends on the
+definition. See [raw and scaled results](research/sensitivity.csv).
 
-    return "\n".join([header, separator] + rows)
+**Selection matters.** Holding forecasts fixed and allowing every
+[unscored sale](research/unscored.csv) any performance, the improvement
+over price alone across all priced sales lies between {limits.low:+.2f}
+and {limits.high:+.2f} score units of mean absolute error. The data cannot
+establish that the combined model wins across all sales. See [selection
+bounds](research/selection.csv).
 
+If every unresolved positive-price sale were assigned zero contribution in
+training and evaluation, the error comparison would be
+{zero.mae_price_only:.2f} for price and {zero.mae_prediction:.2f} with
+history. This deliberately extreme assumption mixes nonparticipation with
+linkage failures. It is a sensitivity exercise.
 
-def generate_disappointments_table():
-    """Generate top disappointments table."""
-    df = pd.read_csv(TABS_DIR / "disappointments.csv")
+Errors are mean absolute errors in score units. Downside, upside and net
+are capped nominal crore equivalents.
 
-    # Format for display
-    display = df.head(15).copy()
-    display["year"] = display["year"].astype(int)
-    display["price_cr"] = display["price_cr"].apply(lambda x: f"₹{x:.1f}Cr")
-    display["pred_war"] = display["pred_war"].apply(lambda x: f"{x:.1f}")
-    display["actual_war"] = display["actual_war"].apply(lambda x: f"{x:.1f}")
-    display["wasted_cr"] = display["wasted_cr"].apply(lambda x: f"₹{x:.1f}Cr")
-    display["pct_wasted"] = display["pct_wasted"].apply(lambda x: f"{x:.0f}%")
+| Year | Sales | Matched | Price MAE | Both MAE | Downside | Upside | Net |
+|---|---:|---:|---:|---:|---:|---:|---:|
+{chr(10).join(rows)}
 
-    display = display[["year", "player", "team", "price_cr", "pred_war", "actual_war", "wasted_cr"]]
-    display.columns = ["Year", "Player", "Team", "Paid", "Predicted", "Actual", "Wasted"]
+### Why the old headline was withdrawn
 
-    # Add summary
-    total_wasted = pd.read_csv(TABS_DIR / "disappointments.csv")["wasted_cr"].sum()
-    n_players = len(pd.read_csv(TABS_DIR / "disappointments.csv"))
-
-    summary = f"**Total wasted: ₹{total_wasted:.0f} Cr** across {n_players} disappointing players\n\n"
-
-    return summary + csv_to_markdown_table(display)
-
-
-def generate_team_efficiency_table():
-    """Generate team efficiency table."""
-    df = pd.read_csv(TABS_DIR / "team_efficiency.csv")
-
-    # Filter to teams with 20+ players
-    df = df[df["n_players"] >= 20].copy()
-
-    display = df[["team", "n_players", "total_spent_cr", "total_actual_war", "war_per_cr"]].copy()
-    display["total_spent_cr"] = display["total_spent_cr"].apply(lambda x: f"₹{x:.0f}Cr")
-    display["total_actual_war"] = display["total_actual_war"].apply(lambda x: f"{x:.0f}")
-    display["war_per_cr"] = display["war_per_cr"].apply(lambda x: f"{x:.2f}")
-
-    display.columns = ["Team", "N", "Spent", "WAR", "WAR/Cr"]
-
-    return csv_to_markdown_table(display)
-
-
-def generate_backtest_summary_table():
-    """Generate backtest summary table."""
-    df = pd.read_csv(TABS_DIR / "retroactive_summary.csv")
-
-    display = df[["year", "n_players", "r2", "rank_corr", "rmse"]].copy()
-    display["year"] = display["year"].astype(int)
-    display["r2"] = display["r2"].apply(lambda x: f"{x:.2f}")
-    display["rank_corr"] = display["rank_corr"].apply(lambda x: f"{x:.2f}")
-    display["rmse"] = display["rmse"].apply(lambda x: f"{x:.1f}")
-
-    display.columns = ["Year", "N", "R²", "Rank ρ", "RMSE"]
-
-    return csv_to_markdown_table(display)
+Applying the former conversion to [saved
+forecasts](tabs/retroactive_predictions.csv) in the advertised 2012–25
+window gives {len(old):,} priced rows with outcomes, covering
+{old.year.min()}–{old.year.max()}. They include
+{int(old.status.eq("RETAINED").sum())} retentions and
+{int(old.status.eq("UNSOLD").sum())} unsold listings. The pooled rate is
+{old.rate.iloc[0]:.5f} crore per positive score unit. There are
+{h["below"]} negative surprises totaling {h["downside"]:,.2f} capped crore
+equivalents and {h["above"]} positive surprises totaling
+{h["upside"]:,.2f}. Their signed net is {h["net"]:+,.2f}. The old ₹728
+crore claim fails this check. The [arithmetic
+reconstruction](research/historical.csv) uses different outcomes,
+selection and timing from the sale-only study."""
 
 
-def update_readme():
-    """Update README with all tables."""
-    readme = README_PATH.read_text()
-
-    tables = {
-        "disappointments": generate_disappointments_table,
-        "team_efficiency": generate_team_efficiency_table,
-        "backtest_summary": generate_backtest_summary_table,
+def build(verify=False):
+    hashes = manifest()
+    outputs = tables(load())
+    check(hashes == manifest(), "inputs changed during build")
+    files = {
+        ROOT
+        / "research"
+        / f"{name}.csv": frame.to_csv(
+            index=False, float_format="%.8f", lineterminator="\n"
+        )
+        for name, frame in outputs.items()
     }
-
-    for name, generator in tables.items():
-        start_marker = f"<!-- TABLE:{name}:start -->"
-        end_marker = f"<!-- TABLE:{name}:end -->"
-
-        if start_marker in readme and end_marker in readme:
-            try:
-                table_content = generator()
-
-                start_idx = readme.index(start_marker) + len(start_marker)
-                end_idx = readme.index(end_marker)
-
-                readme = readme[:start_idx] + "\n" + table_content + "\n" + readme[end_idx:]
-                print(f"Updated table: {name}")
-            except Exception as e:
-                print(f"Error generating {name}: {e}")
-        else:
-            print(f"Markers not found for: {name}")
-
-    README_PATH.write_text(readme)
-    print(f"Wrote {README_PATH}")
+    files[ROOT / "research" / "inputs.sha256"] = hashes
+    readme = ROOT / "readme.md"
+    start = "<!-- STUDY:start -->"
+    end = "<!-- STUDY:end -->"
+    text = readme.read_text()
+    check(
+        text.count(start) == text.count(end) == 1
+        and text.index(start) < text.index(end),
+        "invalid study markers",
+    )
+    files[readme] = (
+        text.split(start)[0]
+        + start
+        + "\n"
+        + render(outputs)
+        + "\n"
+        + end
+        + text.split(end)[1]
+    )
+    stale = [p for p, v in files.items() if not p.exists() or p.read_text() != v]
+    if verify and stale:
+        raise SystemExit("Stale files: " + ", ".join(str(p) for p in stale))
+    for p in stale:
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(files[p])
+        tmp.replace(p)
+    print(f"{len(files)} outputs checked, {len(stale)} updated")
 
 
 if __name__ == "__main__":
-    update_readme()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    build(parser.parse_args().check)

@@ -1,175 +1,84 @@
-# IPL Auction Analysis: Where Do the Crores Go?
+# How much does IPL performance surprise auction buyers?
 
-## The Big Picture
+How much information about a player's next IPL season does the winning price contain? Does past performance improve a forecast based on price? We evaluate both directions of error in held-out seasons. A positive surprise means performance exceeded the forecast. A negative surprise counts toward downside even if the original decision was sound.
 
-IPL teams spent **₹687 Cr** on disappointing players from 2012-2025. Using ball-by-ball data to compute WAR (Wins Above Replacement), we identify which purchases wasted the most money.
+The forecast uses the final sale price, so it is available after bidding closes. The score values batting and bowling relative to same-season replacements. For each season we translate the two sides at the same rate, total matched price divided by total positive observed score. We cap each side at the player's price. These are descriptive stakes. An assessment of avoidable waste would require feasible alternative purchases, their prices and their expected contributions.
 
-## Top Disappointments (by Wasted Money)
+<!-- STUDY:start -->
+The 2012–23 backtest links **436 of 1,067 recorded sales**
+(40.9%), representing
+67.0% of their recorded price. Unmatched
+players can differ systematically. See [every
+exclusion](research/linkage.csv) and [coverage](research/coverage.csv).
 
-<!-- TABLE:disappointments:start -->
-**Total wasted: ₹728 Cr** across 315 disappointing players
+Mean absolute error in score units is **3.46** for the
+historical mean, **3.38** for log price alone,
+**2.97** for prior history alone and
+**2.96** with price and history together. Price plus
+history beats price alone in 12 of 12 seasons. Omitting each
+evaluation season in turn, the pooled error reduction ranges from
+0.35 to 0.45.
 
-| Year | Player | Team | Paid | Predicted | Actual | Wasted |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2015 | Yuvraj Singh | DC | ₹16.0Cr | 7.3 | -5.3 | ₹15.5Cr |
-| 2018 | Axar Patel | PBKS | ₹12.5Cr | 5.9 | -3.1 | ₹11.1Cr |
-| 2014 | Shane Watson | RR | ₹12.5Cr | 9.9 | 0.9 | ₹11.1Cr |
-| 2014 | Rohit Sharma | MI | ₹12.5Cr | 5.7 | -3.3 | ₹11.0Cr |
-| 2022 | Ravindra Jadeja | CSK | ₹16.0Cr | 7.5 | -1.4 | ₹10.9Cr |
-| 2018 | Benjamin Stokes | RR | ₹12.5Cr | 9.5 | 1.5 | ₹9.9Cr |
-| 2018 | Chris Morris | DC | ₹11.0Cr | 8.5 | 0.6 | ₹9.8Cr |
-| 2014 | Shikhar Dhawan | SRH | ₹12.5Cr | 3.4 | -4.3 | ₹9.4Cr |
-| 2023 | Sam Curran | PBKS | ₹18.5Cr | 6.3 | -1.2 | ₹9.3Cr |
-| 2022 | Kane Williamson | SRH | ₹14.0Cr | -2.7 | -9.9 | ₹8.9Cr |
-| 2018 | Rohit Sharma | MI | ₹15.0Cr | 1.2 | -6.0 | ₹8.9Cr |
-| 2018 | Manish Pandey | SRH | ₹11.0Cr | -2.2 | -9.2 | ₹8.6Cr |
-| 2022 | Virat Kohli | RCB | ₹15.0Cr | -2.8 | -9.6 | ₹8.3Cr |
-| 2022 | Venkatesh Iyer | KKR | ₹8.0Cr | 2.4 | -7.5 | ₹8.0Cr |
-| 2014 | Gautam Gambhir | KKR | ₹12.5Cr | 0.3 | -5.9 | ₹7.7Cr |
-<!-- TABLE:disappointments:end -->
+Observed performance fell below forecast in 253 sales and
+exceeded it in 183. Across the matched sales, downside totaled
+636.82 score units and upside 652.91, for a signed net
+of +16.09. In the capped index the corresponding totals are
+472.17, 406.50 and -65.67 nominal crore
+equivalents. Annual scaling gives -50.91 before capping.
+Pooling the conversion rate instead gives +20.07
+before capping and -54.39 after. The sign depends on the
+definition. See [raw and scaled results](research/sensitivity.csv).
 
----
+**Selection matters.** Holding forecasts fixed and allowing every
+[unscored sale](research/unscored.csv) any performance, the improvement
+over price alone across all priced sales lies between -0.15
+and +0.50 score units of mean absolute error. The data cannot
+establish that the combined model wins across all sales. See [selection
+bounds](research/selection.csv).
 
-## Team Efficiency
+If every unresolved positive-price sale were assigned zero contribution in
+training and evaluation, the error comparison would be
+1.78 for price and 1.60 with
+history. This deliberately extreme assumption mixes nonparticipation with
+linkage failures. It is a sensitivity exercise.
 
-<!-- TABLE:team_efficiency:start -->
-| Team | N | Spent | WAR | WAR/Cr |
-| --- | --- | --- | --- | --- |
-| KKR | 67 | ₹235Cr | 350 | 1.49 |
-| SRH | 73 | ₹236Cr | 302 | 1.28 |
-| RR | 66 | ₹231Cr | 293 | 1.27 |
-| RCB | 66 | ₹263Cr | 332 | 1.26 |
-| CSK | 55 | ₹248Cr | 293 | 1.18 |
-| PBKS | 73 | ₹275Cr | 324 | 1.18 |
-| LSG | 20 | ₹97Cr | 105 | 1.09 |
-| DC | 78 | ₹303Cr | 309 | 1.02 |
-| MI | 63 | ₹255Cr | 238 | 0.93 |
-<!-- TABLE:team_efficiency:end -->
+Errors are mean absolute errors in score units. Downside, upside and net
+are capped nominal crore equivalents.
 
----
+| Year | Sales | Matched | Price MAE | Both MAE | Downside | Upside | Net |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2012 | 25 | 12 | 5.76 | 4.68 | 15.01 | 6.50 | -8.51 |
+| 2013 | 37 | 13 | 3.51 | 3.46 | 9.30 | 11.59 | +2.29 |
+| 2014 | 153 | 61 | 3.33 | 3.07 | 48.12 | 61.93 | +13.81 |
+| 2015 | 67 | 20 | 3.28 | 2.26 | 26.94 | 7.90 | -19.04 |
+| 2016 | 94 | 35 | 3.97 | 3.76 | 23.77 | 25.59 | +1.82 |
+| 2017 | 66 | 24 | 3.23 | 3.15 | 15.94 | 24.26 | +8.32 |
+| 2018 | 167 | 78 | 3.70 | 2.90 | 79.23 | 84.94 | +5.71 |
+| 2019 | 60 | 22 | 3.17 | 2.86 | 20.54 | 10.84 | -9.70 |
+| 2020 | 61 | 27 | 2.72 | 2.13 | 38.02 | 11.53 | -26.49 |
+| 2021 | 63 | 23 | 3.18 | 3.04 | 44.95 | 31.83 | -13.12 |
+| 2022 | 201 | 92 | 3.13 | 2.76 | 99.16 | 115.75 | +16.59 |
+| 2023 | 73 | 29 | 2.90 | 2.70 | 51.20 | 13.85 | -37.35 |
 
-## Backtest Results
+### Why the old headline was withdrawn
 
-How well can we predict player performance at auction time using only prior data?
+Applying the former conversion to [saved
+forecasts](tabs/retroactive_predictions.csv) in the advertised 2012–25
+window gives 1,242 priced rows with outcomes, covering
+2012–2023. They include
+630 retentions and
+9 unsold listings. The pooled rate is
+1.29895 crore per positive score unit. There are
+705 negative surprises totaling 1,763.38 capped crore
+equivalents and 537 positive surprises totaling
+1,411.99. Their signed net is -351.39. The old ₹728
+crore claim fails this check. The [arithmetic
+reconstruction](research/historical.csv) uses different outcomes,
+selection and timing from the sale-only study.
+<!-- STUDY:end -->
 
-<!-- TABLE:backtest_summary:start -->
-| Year | N | R² | Rank ρ | RMSE |
-| --- | --- | --- | --- | --- |
-| 2009 | 112 | -0.30 | 0.07 | 5.8 |
-| 2010 | 129 | 0.08 | 0.37 | 5.4 |
-| 2011 | 102 | 0.21 | 0.44 | 5.1 |
-| 2012 | 119 | 0.30 | 0.60 | 5.2 |
-| 2013 | 109 | 0.31 | 0.61 | 5.6 |
-| 2014 | 132 | 0.09 | 0.48 | 5.1 |
-| 2015 | 105 | 0.16 | 0.54 | 5.6 |
-| 2016 | 111 | 0.27 | 0.53 | 5.1 |
-| 2017 | 115 | 0.13 | 0.43 | 5.5 |
-| 2018 | 120 | 0.33 | 0.53 | 4.7 |
-| 2019 | 123 | 0.14 | 0.33 | 5.4 |
-| 2020 | 112 | 0.24 | 0.33 | 4.9 |
-| 2021 | 133 | 0.34 | 0.47 | 4.4 |
-| 2022 | 158 | 0.35 | 0.54 | 5.0 |
-| 2023 | 143 | 0.12 | 0.41 | 5.5 |
-<!-- TABLE:backtest_summary:end -->
+## Reproduction
 
----
+Run `make study` to regenerate this page and the research tables from the six [frozen inputs](research/inputs.sha256). Run `make study-check` to test and verify without updating the results. The locked Python environment is managed by uv. No auction downloads, credentials or model files are needed. The original data assembly, prediction and retrospective scripts are historical explorations. The top-level files in `tabs/` outside the archived predictions are superseded and should not be used for inference.
 
-## Methodology
-
-### WAR Calculation
-
-From 3,137 player-season records of ball-by-ball data:
-
-**Batting WAR** = (runs - expected_runs - dismissal_penalty) / RUNS_PER_WIN
-- Expected runs = balls_faced × replacement_strike_rate
-- Dismissal penalty = dismissals × RUNS_PER_DISMISSAL (6.0)
-
-**Bowling WAR** = (replacement_runs - runs_conceded + wicket_bonus) / RUNS_PER_WIN
-- Replacement runs = overs × replacement_economy
-- Wicket bonus = wickets × RUNS_PER_WICKET (6.0)
-
-**Replacement levels**: 15th percentile SR (batting), 80th percentile economy (bowling)
-
-### Empirically Estimated Constants
-
-We estimate WAR constants directly from IPL data using year-specific (contemporaneous) estimation:
-
-| Constant | IPL Mean | Range | Derivation |
-|----------|----------|-------|------------|
-| RUNS_PER_WICKET | 5.8 | 5.0-7.4 | OLS regression: innings_runs ~ wickets_lost + overs_batted |
-| RUNS_PER_WIN | 16.0 | 11-20 | Mean victory margin per season |
-
-Constants are estimated separately for each IPL season to capture year-specific game dynamics (e.g., 2023 had higher runs per wicket than 2022). The overall pooled IPL estimates are RUNS_PER_WICKET=5.72 and RUNS_PER_WIN=16.04.
-
-**Note on symmetry**: RUNS_PER_DISMISSAL and RUNS_PER_WICKET are conceptually distinct (batting opportunity cost vs. bowling value), but the innings-level regression provides a single estimate for the marginal effect of a wicket on team total. We apply this symmetrically: a dismissed batter costs their team potential runs; a bowler taking a wicket saves their team runs. This is a modeling choice that simplifies the framework while remaining empirically grounded.
-
-### Wasted Money Calculation
-
-For each player:
-1. Predict WAR using only info available at auction (lagged IPL WAR, T20I history)
-2. Compare to actual WAR
-3. **Wasted = (predicted - actual) × price_per_WAR**, capped at price paid
-
-Implied market price: **₹1.01 Cr per WAR**
-
-### Prediction Model
-
-XGBoost with expanding window training:
-- Features: lag1/2/3 IPL WAR, T20I WAR, career totals, trends
-- Training: all prior auction+outcome data
-- Mean rank correlation: **0.28** (13 years evaluated)
-
----
-
-## Repository Structure
-
-```
-ipl_auction/
-├── data/
-│   ├── acquisitions/         # Auction price data
-│   └── perf/                 # IPL/T20I WAR by season
-├── scripts/
-│   ├── auction/              # Scraping, assembly
-│   ├── perf/                 # Performance data processing
-│   ├── prediction/           # WAR prediction, backtest
-│   ├── retrospective/        # Hedonic regression
-│   └── shared/               # Utilities
-├── tabs/                     # Output tables (CSV)
-│   ├── disappointments.csv   # Sorted by wasted money
-│   ├── team_efficiency.csv
-│   └── retroactive_*.csv
-└── .github/workflows/        # Auto-update README
-```
-
-## Quick Start
-
-```bash
-# Full pipeline
-make all
-
-# Just analysis
-python3 scripts/prediction/06_comprehensive_backtest.py
-python3 scripts/prediction/07_economic_analysis.py
-
-# Update README tables
-python3 scripts/update_readme_tables.py
-```
-
-## Data Sources
-
-| Source | Coverage |
-|--------|----------|
-| Kaggle, Wikipedia, IPL official | Auction prices 2008-2026 |
-| Kaggle ball-by-ball | Match data 2008-2025 |
-| World Bank/RBI | CPI for inflation adjustment |
-
-## Limitations
-
-1. **Missing years**: 2024 auction data not available
-2. **Selection bias**: ~19% of auctioned players never fielded
-3. **Private information**: Teams have scouting data we don't
-
-## References
-
-- Rosen, S. (1974). Hedonic prices and implicit markets. *JPE*.
-- Scully, G. W. (1974). Pay and performance in MLB. *AER*.
+Read the [design](research/DESIGN.md), [forecast ledger](research/forecasts.csv), [annual results](research/annual.csv) and [sensitivity checks](research/sensitivity.csv). The unit is a recorded sale. Name links remain provisional. Public results should await reconciliation of the incomplete auction roster and identities against primary records. The historical forecast used a full-period smoothing model for lagged performance, so its reconstruction cannot establish prospective accuracy.
