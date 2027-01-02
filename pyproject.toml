@@ -2,7 +2,7 @@
 name = "ipl-auction"
 version = "0.1.0"
 description = "IPL Auction Price Analysis"
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 dependencies = [
     "numpy",
     "pandas",
